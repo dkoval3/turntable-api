@@ -1,6 +1,6 @@
 # Feature Specification: User Accounts
 
-**Feature Branch**: `001-user-accounts` (not created yet, as `turntable-api` is not a git repository)
+**Feature Branch**: `001-user-accounts` (not created yet)
 
 **Created**: 2026-12-19
 

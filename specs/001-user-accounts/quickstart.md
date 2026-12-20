@@ -14,7 +14,7 @@ python3.14 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env          # local settings, including COOKIE_SECURE=false
-docker compose up -d --wait   # Postgres, with the app and test databases
+docker compose up -d --wait   # Postgres (the tests create their own database)
 alembic upgrade head
 ```
 
@@ -43,7 +43,7 @@ It should report no issues.
 Start the server:
 
 ```bash
-uvicorn app.main:app --reload
+uvicorn app.main:create_app --factory --reload
 ```
 
 In a second terminal, with the virtual environment active:

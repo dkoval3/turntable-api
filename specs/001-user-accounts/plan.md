@@ -1,6 +1,6 @@
 # Implementation Plan: User Accounts
 
-**Branch**: `001-user-accounts` (not created yet, as `turntable-api` is not a git repository) | **Date**: 2026-12-19 | **Spec**: [spec.md](spec.md)
+**Branch**: `001-user-accounts` (not created yet) | **Date**: 2026-12-19 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/001-user-accounts/spec.md`
 

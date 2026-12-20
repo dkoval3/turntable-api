@@ -1,0 +1,1 @@
+../../../turntable-spec/.specify/memory/constitution.md

@@ -1,0 +1,12 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+
+# Editor and macOS
+.idea/
+.DS_Store

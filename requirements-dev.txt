@@ -1,0 +1,15 @@
+# Adds what is needed for tests and type checks.
+-r requirements.txt
+Pygments==2.21.0
+ast_serialize==0.13.1
+httpcore2==2.18.1
+httpx2==2.18.1
+iniconfig==2.3.1
+librt==0.17.0
+mypy==2.5.0
+mypy_extensions==1.2.0
+packaging==26.4
+pathspec==1.1.1
+pluggy==1.7.0
+pytest==9.2.0
+truststore==0.10.5

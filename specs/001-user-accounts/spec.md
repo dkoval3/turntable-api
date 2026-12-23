@@ -1,6 +1,6 @@
 # Feature Specification: User Accounts
 
-**Feature Branch**: `001-user-accounts` (not created yet)
+**Feature Branch**: `001-user-accounts`
 
 **Created**: 2026-12-19
 

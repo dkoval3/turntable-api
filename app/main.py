@@ -1,0 +1,36 @@
+"""Creates the app. Run with: uvicorn app.main:create_app --factory"""
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.config import Settings
+from app.db import make_engine, make_sessionmaker
+from app.routes import router
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    app = FastAPI(title="Turntable API")
+    app.state.settings = settings
+    app.state.engine = make_engine(settings.database_url)
+    app.state.sessions = make_sessionmaker(app.state.engine)
+    app.add_exception_handler(RequestValidationError, _invalid_request)
+    app.include_router(router)
+    return app
+
+
+async def _invalid_request(request: Request, error: Exception) -> JSONResponse:
+    """Replaces FastAPI's handler, which repeats submitted values such as passwords."""
+    assert isinstance(error, RequestValidationError)
+    problems = []
+    for problem in error.errors():
+        # The location is ("body", field name), or ("body", position) for unreadable JSON.
+        field = problem["loc"][-1] if len(problem["loc"]) > 1 else None
+        problems.append(
+            {
+                "field": field if isinstance(field, str) else None,
+                "message": "Required" if problem["type"] == "missing" else "Invalid value",
+            }
+        )
+    return JSONResponse({"detail": problems}, status_code=422)

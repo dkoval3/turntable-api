@@ -1,0 +1,23 @@
+# Local development database. Not for production.
+name: turntable
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: turntable
+      POSTGRES_PASSWORD: turntable
+      POSTGRES_DB: turntable
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # -h: the server only listens on the network once its first-time setup is finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U turntable -d turntable"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

@@ -4,7 +4,7 @@ How to run the feature and check that it works, once it is implemented. Formats 
 
 ## Prerequisites
 
-- Python 3.14 (`brew install python@3.14`)
+- Python 3.14. If creating the virtual environment fails with an `ensurepip` error, see the note under Setup
 - Docker Desktop, running
 
 ## Setup
@@ -16,6 +16,12 @@ pip install -r requirements-dev.txt
 cp .env.example .env          # local settings, including COOKIE_SECURE=false
 docker compose up -d --wait   # Postgres (the tests create their own database)
 alembic upgrade head
+```
+
+**If `python3.14 -m venv` fails**: Homebrew's Python 3.14.11 cannot run pip on macOS 26.2, because it expects a newer system library. Create the environment with uv's own Python instead, then continue from `source`:
+
+```bash
+uv venv --seed --managed-python --python 3.14 .venv
 ```
 
 ## Automated tests

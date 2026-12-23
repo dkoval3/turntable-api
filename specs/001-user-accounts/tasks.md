@@ -112,7 +112,7 @@
 
 ### Tests for User Story 2 (write first, and see them fail)
 
-- [ ] T025 [P] [US2] Create `tests/test_login.py` for `POST /api/v1/login`, following `contracts/http-api.md`:
+- [X] T025 [P] [US2] Create `tests/test_login.py` for `POST /api/v1/login`, following `contracts/http-api.md`:
   - success returns 200 with the account and cookie, with any capitals in the username
   - a wrong password and an unknown username return identical 401 responses
   - a missing or non-text field returns 422, does not count as a failure, and does not repeat the submitted password
@@ -126,12 +126,12 @@
   - a block does not affect a device that is already logged in, or other usernames
   - changed `LOGIN_FAILURE_LIMIT` and `LOGIN_BLOCK_MINUTES` are respected
   - a successful login deletes that account's lapsed logins, and no others
-- [ ] T026 [P] [US2] Add to `tests/test_concurrency.py`: 20 simultaneous wrong passwords for one username return exactly five 401s and fifteen 429s, both for an existing username and for an unknown one with no row yet
+- [X] T026 [P] [US2] Add to `tests/test_concurrency.py`: 20 simultaneous wrong passwords for one username return exactly five 401s and fifteen 429s, both for an existing username and for an unknown one with no row yet
 
 ### Implementation for User Story 2
 
-- [ ] T027 [US2] Add login to `app/accounts.py`, following `research.md` §8: insert the `login_failures` row if missing, keyed by the SHA-256 hash of the lowercase username, and lock it; refuse if blocked, with the seconds left; verify the password while holding the lock, using the dummy hash for an unknown username. On failure, add 1, and at the limit set `blocked_until` and return the count to 0. **Commit before raising the error**, or the failure is lost. On success, return the count to 0, delete the account's lapsed logins, and create the login
-- [ ] T028 [US2] Add `POST /login` to `app/routes.py`, returning 200, 401, 422 or 429 as in `contracts/http-api.md`
+- [X] T027 [US2] Add login to `app/accounts.py`, following `research.md` §8: insert the `login_failures` row if missing, keyed by the SHA-256 hash of the lowercase username, and lock it; refuse if blocked, with the seconds left; verify the password while holding the lock, using the dummy hash for an unknown username. On failure, add 1, and at the limit set `blocked_until` and return the count to 0. **Commit before raising the error**, or the failure is lost. On success, return the count to 0, delete the account's lapsed logins, and create the login
+- [X] T028 [US2] Add `POST /login` to `app/routes.py`, returning 200, 401, 422 or 429 as in `contracts/http-api.md`
 
 **Checkpoint**: The T025 and T026 tests pass, and all earlier tests still pass
 
@@ -145,12 +145,12 @@
 
 ### Tests for User Story 3 (write first, and see them fail)
 
-- [ ] T029 [P] [US3] Create `tests/test_logout.py` for `POST /api/v1/logout`: it returns 204 and clears the cookie; a kept copy of the old cookie gets 401 on the very next request; another device stays logged in; logging out twice, without a cookie, or after the login has lapsed still returns 204
+- [X] T029 [P] [US3] Create `tests/test_logout.py` for `POST /api/v1/logout`: it returns 204 and clears the cookie; a kept copy of the old cookie gets 401 on the very next request; another device stays logged in; logging out twice, without a cookie, or after the login has lapsed still returns 204
 
 ### Implementation for User Story 3
 
-- [ ] T030 [US3] Add logout to `app/accounts.py`, deleting the login that matches the cookie's hash, if any
-- [ ] T031 [US3] Add `POST /logout` to `app/routes.py`. It does not use the "who is logged in" dependency, so it never returns 401 or renews the cookie. Clear the cookie with the same attributes it was set with
+- [X] T030 [US3] Add logout to `app/accounts.py`, deleting the login that matches the cookie's hash, if any
+- [X] T031 [US3] Add `POST /logout` to `app/routes.py`. It does not use the "who is logged in" dependency, so it never returns 401 or renews the cookie. Clear the cookie with the same attributes it was set with
 
 **Checkpoint**: The T029 tests pass, and all earlier tests still pass
 
@@ -164,13 +164,13 @@
 
 ### Tests for User Story 4 (write first, and see them fail)
 
-- [ ] T032 [P] [US4] Add `create-admin` tests to `tests/test_cli.py`, following `contracts/commands.md`: it creates an admin whose stored password hash verifies; a second run refuses before asking anything, exits with 1 and changes nothing; invalid details, a taken username or email, and passwords that differ are listed, with exit code 1 and no changes; the password is never printed
-- [ ] T033 [P] [US4] Add to `tests/test_concurrency.py`: creating two admins at the same moment creates exactly one, and the other is refused with a clear error
+- [X] T032 [P] [US4] Add `create-admin` tests to `tests/test_cli.py`, following `contracts/commands.md`: it creates an admin whose stored password hash verifies; a second run refuses before asking anything, exits with 1 and changes nothing; invalid details, a taken username or email, and passwords that differ are listed, with exit code 1 and no changes; the password is never printed
+- [X] T033 [P] [US4] Add to `tests/test_concurrency.py`: creating two admins at the same moment creates exactly one, and the other is refused with a clear error
 
 ### Implementation for User Story 4
 
-- [ ] T034 [US4] Add admin creation to `app/accounts.py`, with the same validation as sign-up and no token. Turn a conflict on the admin index into an "admin already exists" error, and a conflict on username or email into the usual "taken" problem
-- [ ] T035 [US4] Add `create-admin` to `app/cli.py`. Check for an existing admin first, then ask for username, email, display name and password, with the password hidden (`getpass`) and entered twice. Do not accept any of these as arguments
+- [X] T034 [US4] Add admin creation to `app/accounts.py`, with the same validation as sign-up and no token. Turn a conflict on the admin index into an "admin already exists" error, and a conflict on username or email into the usual "taken" problem
+- [X] T035 [US4] Add `create-admin` to `app/cli.py`. Check for an existing admin first, then ask for username, email, display name and password, with the password hidden (`getpass`) and entered twice. Do not accept any of these as arguments
 
 **Checkpoint**: The T032 and T033 tests pass, and all earlier tests still pass
 
@@ -180,12 +180,12 @@
 
 **Purpose**: Checks across all stories, and documentation
 
-- [ ] T036 [P] Create `tests/test_privacy.py`: run sign-up, login, failed login, block, logout, both commands and a forced database error with all logging captured at debug level. Confirm that no password, token, cookie value or password hash appears in any log, error response or response body, and that only `/accounts`, `/login` and `/accounts/me` return an email address (SC-008, FR-030)
-- [ ] T037 [P] Create `README.md`: what the API is, setup, how to run it, the tests and the type check, the two commands, and the settings. Link to `specs/` for details
-- [ ] T038 Run `pytest` and `mypy app tests migrations`, and fix anything that fails in `app/`, `tests/` or `migrations/`
-- [ ] T039 Carry out every step of the manual check in `specs/001-user-accounts/quickstart.md` against a real server, including the block expiring. Correct the quickstart if it is wrong
-- [ ] T040 Compare the result with `../turntable-spec/description.md` and every acceptance scenario in `specs/001-user-accounts/spec.md`. If anything differs, stop and ask the owner
-- [ ] T041 Update the `turntable-api` row and the Commands section in `../CLAUDE.md`
+- [X] T036 [P] Create `tests/test_privacy.py`: run sign-up, login, failed login, block, logout, both commands and a forced database error with all logging captured at debug level. Confirm that no password, token, cookie value or password hash appears in any log, error response or response body, and that only `/accounts`, `/login` and `/accounts/me` return an email address (SC-008, FR-030)
+- [X] T037 [P] Create `README.md`: what the API is, setup, how to run it, the tests and the type check, the two commands, and the settings. Link to `specs/` for details
+- [X] T038 Run `pytest` and `mypy app tests migrations`, and fix anything that fails in `app/`, `tests/` or `migrations/`
+- [X] T039 Carry out every step of the manual check in `specs/001-user-accounts/quickstart.md` against a real server, including the block expiring. Correct the quickstart if it is wrong
+- [X] T040 Compare the result with `../turntable-spec/description.md` and every acceptance scenario in `specs/001-user-accounts/spec.md`. If anything differs, stop and ask the owner
+- [X] T041 Update the `turntable-api` row and the Commands section in `../CLAUDE.md`
 
 ---
 

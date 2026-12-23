@@ -30,6 +30,11 @@ class AccountResponse(BaseModel):
     is_admin: bool
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
 # Shared by the endpoints
 
 
@@ -54,10 +59,20 @@ type Sessions = Annotated[sessionmaker[Session], Depends(get_sessions)]
 
 
 def set_login_cookie(response: Response, login_token: str, settings: Settings) -> None:
+    lifetime = timedelta(days=settings.login_lifetime_days)
+    _set_cookie(response, login_token, lifetime, settings)
+
+
+def clear_login_cookie(response: Response, settings: Settings) -> None:
+    _set_cookie(response, "", timedelta(0), settings)
+
+
+def _set_cookie(response: Response, value: str, lifetime: timedelta, settings: Settings) -> None:
+    # Setting and clearing must use the same attributes, or browsers may keep the old cookie.
     response.set_cookie(
         LOGIN_COOKIE,
-        login_token,
-        max_age=int(timedelta(days=settings.login_lifetime_days).total_seconds()),
+        value,
+        max_age=int(lifetime.total_seconds()),
         path="/",
         secure=settings.cookie_secure,
         httponly=True,
@@ -145,3 +160,42 @@ async def sign_up(
 def my_account(account: LoggedInAccount) -> AccountResponse:
     """The logged-in user's own account."""
     return AccountResponse.model_validate(account)
+
+
+@router.post("/login")
+def log_in(
+    body: LoginRequest, response: Response, sessions: Sessions, settings: AppSettings, now: Now
+) -> AccountResponse:
+    """Log in on this device."""
+    try:
+        account, login_token = accounts.log_in(
+            sessions,
+            body.username,
+            body.password,
+            now,
+            failure_limit=settings.login_failure_limit,
+            block_length=timedelta(minutes=settings.login_block_minutes),
+            lifetime=timedelta(days=settings.login_lifetime_days),
+        )
+    except accounts.WrongCredentialsError:
+        raise HTTPException(401, "Wrong username or password") from None
+    except accounts.LoginBlockedError as error:
+        raise HTTPException(
+            429,
+            "Too many failed logins. Try again later",
+            headers={"Retry-After": str(error.seconds_left)},
+        ) from None
+
+    set_login_cookie(response, login_token, settings)
+    return AccountResponse.model_validate(account)
+
+
+@router.post("/logout", status_code=204)
+def log_out(
+    request: Request, response: Response, sessions: Sessions, settings: AppSettings
+) -> None:
+    """Log out on this device. Harmless when not logged in, so it never returns 401."""
+    login_token = request.cookies.get(LOGIN_COOKIE)
+    if login_token is not None:
+        accounts.log_out(sessions, login_token)
+    clear_login_cookie(response, settings)

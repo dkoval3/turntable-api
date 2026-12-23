@@ -34,5 +34,5 @@ def new_login_token() -> str:
 
 
 def sha256(value: str) -> bytes:
-    """Hash a random token. Too fast to be safe for passwords."""
+    """Hash a random token or a username. Too fast to be safe for passwords."""
     return hashlib.sha256(value.encode("utf-8", "surrogatepass")).digest()

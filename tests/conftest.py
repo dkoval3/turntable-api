@@ -15,9 +15,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.main import create_app
-from app.models import Account, AccountCreationToken, Base
+from app.models import Account, AccountCreationToken, Base, Login
 from app.routes import current_time
-from app.security import hash_password, new_account_creation_token, sha256
+from app.security import hash_password, new_account_creation_token, new_login_token, sha256
 
 TEST_DATABASE = "turntable_test"
 PASSWORD = "correct-horse-battery"
@@ -58,6 +58,19 @@ class Database:
         with self.sessions.begin() as session:
             session.add(account)
         return account
+
+    def add_login(self, account: Account) -> str:
+        """Logs the account in now, and returns the cookie value."""
+        login_token = new_login_token()
+        with self.sessions.begin() as session:
+            session.add(
+                Login(
+                    account_id=account.id,
+                    token_hash=sha256(login_token),
+                    last_used_at=self.clock.now,
+                )
+            )
+        return login_token
 
     def count(self, table: type[Base]) -> int:
         with self.sessions() as session:

@@ -1,0 +1,137 @@
+name: Claude PR review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# A new push cancels the review of the previous commit.
+concurrency:
+  group: claude-pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+defaults:
+  run:
+    shell: bash # turns on pipefail
+
+env:
+  REPO: ${{ github.repository }}
+  PR: ${{ github.event.pull_request.number }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  # Hidden text that identifies this workflow's comments on later runs.
+  SUMMARY_MARKER: "<!-- claude-pr-review:summary -->"
+  FINDING_MARKER: "<!-- claude-pr-review:finding -->"
+
+jobs:
+  review:
+    # PRs from forks cannot read secrets, so they are skipped.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # the diff needs the merge base
+          persist-credentials: false
+
+      - name: Get findings from previous runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$REPO/pulls/$PR/comments" --jq '
+            .[]
+            | select(.user.login == "github-actions[bot]" and (.body | contains(env.FINDING_MARKER)))
+            | {path, line: (.line // .original_line), body}
+          ' > "$RUNNER_TEMP/previous.jsonl"
+          echo "Previous findings: $(wc -l < "$RUNNER_TEMP/previous.jsonl")"
+
+      - name: Review with Claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          npm install --global @anthropic-ai/claude-code@2.1.356
+
+          {
+            cat .github/claude-review/prompt.md
+            printf '\n## Pull request\n\n%s\n\n%s\n' "$PR_TITLE" "$PR_BODY"
+            printf '\n## Previous findings (JSON lines, may be empty)\n\n'
+            cat "$RUNNER_TEMP/previous.jsonl"
+            printf '\n## Diff\n\n'
+            git diff "$BASE_SHA...$HEAD_SHA"
+          } > "$RUNNER_TEMP/input.md"
+
+          # Claude can only read files. The steps below do all the posting.
+          claude --print \
+            --model claude-opus-5-6 \
+            --restricted --strict-mcp-config --tools "Read,Grep,Glob" \
+            --output-format json \
+            --json-schema "$(cat .github/claude-review/schema.json)" \
+            < "$RUNNER_TEMP/input.md" > "$RUNNER_TEMP/result.json" \
+            || { cat "$RUNNER_TEMP/result.json"; exit 1; }
+
+          # Fails the step if Claude returned no structured review.
+          jq --exit-status '.structured_output' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/review.json" \
+            || { cat "$RUNNER_TEMP/result.json"; exit 1; }
+
+      - name: Post or update the PR summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq '{body: "\(env.SUMMARY_MARKER)\n## Claude review\n\n\(.summary)\n\n<sub>Reviewed commit \(env.HEAD_SHA) · \(.findings | length) new finding\(if (.findings | length) == 1 then "" else "s" end)</sub>"}' \
+            "$RUNNER_TEMP/review.json" > "$RUNNER_TEMP/summary.json"
+
+          comment_id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq '
+            .[]
+            | select(.user.login == "github-actions[bot]" and (.body | contains(env.SUMMARY_MARKER)))
+            | .id
+          ' | tail -n 1)
+
+          if [[ -n "$comment_id" ]]; then
+            gh api --method PATCH "repos/$REPO/issues/comments/$comment_id" --input "$RUNNER_TEMP/summary.json" --silent
+          else
+            gh api --method POST "repos/$REPO/issues/$PR/comments" --input "$RUNNER_TEMP/summary.json" --silent
+          fi
+
+      - name: Post new findings inline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq --compact-output '.findings[]' "$RUNNER_TEMP/review.json" | while IFS= read -r finding; do
+            inline=$(jq '
+              {
+                commit_id: env.HEAD_SHA,
+                path,
+                line,
+                side: "RIGHT",
+                body: (
+                  "\(env.FINDING_MARKER)\n**Severity: \(.severity)**\n\n\(.finding)"
+                  + if .suggested_change != null
+                    then "\n\n````suggestion\n\(.suggested_change)\n````"
+                    else "" end
+                )
+              }
+              + if .start_line != null and .start_line < .line
+                then {start_line, start_side: "RIGHT"}
+                else {} end
+            ' <<< "$finding")
+
+            if gh api --method POST "repos/$REPO/pulls/$PR/comments" --input - --silent <<< "$inline"; then
+              continue
+            fi
+
+            # GitHub rejects lines outside the diff, so comment on the whole file instead.
+            on_file=$(jq '
+              {commit_id, path, subject_type: "file",
+               body: ((.body | sub("````suggestion\n"; "Suggested change:\n````\n")) + "\n\n(Line \(.line))")}
+            ' <<< "$inline")
+            gh api --method POST "repos/$REPO/pulls/$PR/comments" --input - --silent <<< "$on_file" \
+              || echo "::warning::Could not post a finding on $(jq -r '.path' <<< "$finding"): $(jq -c '.finding' <<< "$finding")"
+          done

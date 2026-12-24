@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "findings"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "Overall PR summary, in GitHub markdown"
+    },
+    "findings": {
+      "type": "array",
+      "description": "New findings only",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "line", "severity", "finding"],
+        "properties": {
+          "path": { "type": "string", "description": "File path relative to the repo root" },
+          "line": { "type": "integer", "description": "Last line the finding applies to, in the new version of the file" },
+          "start_line": { "type": "integer", "description": "First line, only if the finding spans several lines" },
+          "severity": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+          "finding": { "type": "string", "description": "What is wrong and why it matters, in GitHub markdown" },
+          "suggested_change": {
+            "type": "string",
+            "description": "Exact code that replaces start_line to line, with original indentation and no code fences. Omit if there is no direct replacement"
+          }
+        }
+      }
+    }
+  }
+}

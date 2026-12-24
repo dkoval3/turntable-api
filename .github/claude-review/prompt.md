@@ -86,7 +86,9 @@ def sign_up(sessions, submitted, now):
 
 ### Low
 
-A real problem that does not change behavior, such as a misleading name, comment or message.
+A problem with little practical effect: a misleading name, comment or message, a failure that
+app users could not realistically hit, or a minor one that affects only developers and has an
+easy workaround. These are Low even if they are also edge cases.
 
 Example: the docstring promises more than the code does.
 

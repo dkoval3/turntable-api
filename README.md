@@ -106,7 +106,7 @@ Read from environment variables, or from `.env`.
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATABASE_URL` | none, required | The Postgres database |
-| `LOGIN_FAILURE_LIMIT` | 5 | Failed logins in a row before a username is blocked |
-| `LOGIN_BLOCK_MINUTES` | 15 | How long a block lasts |
-| `LOGIN_LIFETIME_DAYS` | 30 | How long a device stays logged in without being used (1 to 400) |
+| `LOGIN_FAILURE_LIMIT` | 5 | Failed logins in a row before a username is blocked (1 or more) |
+| `LOGIN_BLOCK_MINUTES` | 15 | How many minutes a block lasts (1 or more) |
+| `LOGIN_LIFETIME_DAYS` | 30 | How many days a device stays logged in without being used (1 to 400) |
 | `COOKIE_SECURE` | true | Set to false only for local development over plain HTTP |

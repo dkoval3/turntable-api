@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
-from app.routes import router
+from app.routers import accounts, logins
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -16,7 +16,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = make_engine(settings.database_url)
     app.state.sessions = make_sessionmaker(app.state.engine)
     app.add_exception_handler(RequestValidationError, _invalid_request)
-    app.include_router(router)
+    for router in (accounts.router, logins.router):
+        app.include_router(router, prefix="/api/v1")
     return app
 
 

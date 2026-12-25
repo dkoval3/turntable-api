@@ -11,10 +11,11 @@ from httpx2 import Response
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app import accounts, cli
+from app import cli
 from app.config import Settings
 from app.models import Account
 from app.security import hash_password
+from app.services import accounts
 from tests.conftest import Clock, Database, new_device
 
 ACCOUNTS = "/api/v1/accounts"

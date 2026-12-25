@@ -6,9 +6,10 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from getpass import getpass
 
-from app import accounts
 from app.config import Settings
-from app.db import make_engine, make_sessionmaker
+from app.db import Sessions, make_engine, make_sessionmaker
+from app.domain.accounts import Problem
+from app.services import accounts
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -32,13 +33,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     return exit_code
 
 
-def create_token(sessions: accounts.Sessions) -> int:
+def create_token(sessions: Sessions) -> int:
     # Prints only the token, so that it can be copied or piped.
     print(accounts.create_token(sessions, datetime.now(UTC)))
     return 0
 
 
-def create_admin(sessions: accounts.Sessions) -> int:
+def create_admin(sessions: Sessions) -> int:
     if accounts.admin_exists(sessions):
         return _refuse_second_admin()
 
@@ -50,7 +51,7 @@ def create_admin(sessions: accounts.Sessions) -> int:
         "password": getpass("Password: "),
     }
     if getpass("Password again: ") != details["password"]:
-        different = accounts.Problem("password", "The two passwords are different")
+        different = Problem("password", "The two passwords are different")
         return _list_problems([*accounts.find_problems(sessions, details), different])
 
     try:
@@ -63,7 +64,7 @@ def create_admin(sessions: accounts.Sessions) -> int:
     return 0
 
 
-def _list_problems(problems: list[accounts.Problem]) -> int:
+def _list_problems(problems: list[Problem]) -> int:
     for problem in problems:
         print(f"{problem.field}: {problem.message}", file=sys.stderr)
     return 1

@@ -1,8 +1,10 @@
 """Shared test tools. Tests use their own database on the local Postgres server."""
 
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 from alembic import command
@@ -16,7 +18,7 @@ from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.main import create_app
 from app.models import Account, AccountCreationToken, Base, Login
-from app.routes import current_time
+from app.routers.dependencies import current_time
 from app.security import hash_password, new_account_creation_token, new_login_token, sha256
 
 TEST_DATABASE = "turntable_test"
@@ -162,3 +164,15 @@ def new_device(app: FastAPI) -> TestClient:
 @pytest.fixture
 def client(app: FastAPI) -> TestClient:
     return new_device(app)
+
+
+def all_at_once[T](requests: list[Callable[[], T]]) -> list[T]:
+    """Runs every request in its own thread, released at the same moment."""
+    barrier = Barrier(len(requests))
+
+    def run(request: Callable[[], T]) -> T:
+        barrier.wait()
+        return request()
+
+    with ThreadPoolExecutor(len(requests)) as pool:
+        return list(pool.map(run, requests))

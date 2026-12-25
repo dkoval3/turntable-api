@@ -1,0 +1,6 @@
+target-version = "py314"
+line-length = 100
+
+[lint]
+# Ruff's basic error checks, plus import order (I), likely bugs (B) and outdated syntax (UP).
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

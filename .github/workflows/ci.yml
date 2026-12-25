@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # run by hand on any branch
+
+# A new push to a pull request cancels the checks of the previous commit.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:18.7 # same as compose.yaml
+        env:
+          POSTGRES_USER: turntable
+          POSTGRES_PASSWORD: turntable
+          POSTGRES_DB: turntable
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U turntable -d turntable"
+          --health-interval 1s
+          --health-timeout 3s
+          --health-retries 30
+
+    env:
+      # The throwaway database above, so this password is not a secret.
+      DATABASE_URL: postgresql+psycopg://turntable:turntable@localhost:5432/turntable
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install packages
+        id: install
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements-dev.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      # Each check runs even if an earlier one failed, so one run shows every problem.
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: ruff check --output-format=github
+
+      - name: Type check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: mypy app tests migrations
+
+      - name: Check migrations match the models
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          alembic upgrade head
+          alembic check
+
+      - name: Test Suite
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pytest

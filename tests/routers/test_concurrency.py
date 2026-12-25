@@ -1,28 +1,13 @@
 """Simultaneous requests, using real threads and real database locks."""
 
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
 
 import pytest
 from fastapi import FastAPI
 from httpx2 import Response
 
-from app import accounts
 from app.models import Account, Login
-from tests.conftest import PASSWORD, Database, new_device
-
-
-def all_at_once[T](requests: list[Callable[[], T]]) -> list[T]:
-    """Runs every request in its own thread, released at the same moment."""
-    barrier = Barrier(len(requests))
-
-    def run(request: Callable[[], T]) -> T:
-        barrier.wait()
-        return request()
-
-    with ThreadPoolExecutor(len(requests)) as pool:
-        return list(pool.map(run, requests))
+from tests.conftest import PASSWORD, Database, all_at_once, new_device
 
 
 def sign_up(app: FastAPI, token: str, username: str, email: str) -> Callable[[], Response]:
@@ -92,31 +77,3 @@ def test_simultaneous_wrong_passwords_are_all_counted(
     responses = all_at_once([attempt() for _ in range(20)])
 
     assert sorted(r.status_code for r in responses) == [401] * 5 + [429] * 15
-
-
-def test_two_admins_at_once(database: Database) -> None:
-    def create(username: str) -> Callable[[], str]:
-        details = {
-            "username": username,
-            "email": f"{username}@example.com",
-            "display_name": username,
-            "password": PASSWORD,
-        }
-
-        def run() -> str:
-            try:
-                accounts.create_admin(database.sessions, details, database.clock.now)
-            except accounts.AdminExistsError:
-                return "refused"
-            return "created"
-
-        return run
-
-    for _ in range(20):
-        with database.sessions.begin() as session:
-            session.query(Account).delete()
-
-        results = all_at_once([create("dane"), create("alex")])
-
-        assert sorted(results) == ["created", "refused"]
-        assert database.count(Account) == 1

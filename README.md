@@ -6,6 +6,50 @@ So far it covers user accounts: signing up with a single-use token, logging in a
 
 Each feature's design is in [`specs/`](specs/). For user accounts, start with the [spec](specs/001-user-accounts/spec.md), the [HTTP API](specs/001-user-accounts/contracts/http-api.md) and the [quickstart](specs/001-user-accounts/quickstart.md), which includes a manual check.
 
+## Project structure
+
+Code is grouped by layer, then by feature. Parties, the queue and Spotify are not built yet, and show where new code goes:
+
+```text
+app/
+├── main.py       # creates the app and includes the routers
+├── cli.py        # server commands
+├── config.py     # settings
+├── db.py         # database connection
+├── security.py   # password hashing and random tokens
+├── routers/      # HTTP endpoints: accounts.py, logins.py, parties.py, queue.py
+├── services/     # use cases and transactions: accounts.py, logins.py, parties.py, queue.py
+├── domain/       # pure rules, such as queue order and song limits: accounts.py, queue.py
+├── models/       # database tables: accounts.py, parties.py, queue.py
+└── clients/      # calls to other systems: spotify.py
+
+tests/
+├── conftest.py   # shared fixtures and helpers
+├── test_cli.py   # as in app/, tests of top-level modules or the whole app stay here
+├── routers/      # tests through the HTTP API: test_login.py, test_parties.py
+├── services/     # tests that call services directly
+├── domain/       # tests of pure rules, without a database
+└── clients/      # tests against fake responses, never the real Spotify API
+```
+
+**Separation of concerns and loose coupling are priorities.** When choosing where code goes, prefer the option that keeps them:
+
+- **Separation of concerns:** each module has one clear purpose. If describing it takes an "and", consider splitting it.
+- **Loose coupling:** a module relies only on what another one offers publicly, never on its private helpers or how it works inside. Features use each other through their services, and do not change each other's tables directly.
+- **One direction:** routers call services, and services use `domain/`, `models/` and `clients/`. Nothing imports back the other way, and there are no circular imports.
+- **Replaceable dependencies:** pass in the current time, settings, database sessions and the Spotify client instead of creating them where they are used, so that tests can replace them.
+
+In practice:
+
+- Routers handle HTTP only: they read the request, call a service, and turn its result or error into a response.
+- Endpoints get shared values, such as the current time and the logged-in account, from `routers/dependencies.py`.
+- Every table is imported in `models/__init__.py`, so that Alembic finds it.
+- Services do not import from routers or FastAPI, so that server commands and background work can use them too.
+- `domain/` does not import from other layers, FastAPI or SQLAlchemy. It takes the current time as an input.
+- Only `clients/spotify.py` calls Spotify.
+- A feature usually starts with one module in each layer it needs. Split a module when it covers separate concerns or becomes hard to follow, naming each part for what it does, such as `domain/round_robin.py` and `domain/song_limits.py`. If a feature has several modules in one layer, they can go in a subfolder, such as `domain/queue/`.
+- Create a folder when it gets its first module, with an `__init__.py`, in both `app/` and `tests/`.
+
 ## Setup
 
 You need Python 3.14 and Docker Desktop, running.

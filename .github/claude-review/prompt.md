@@ -25,7 +25,7 @@ Two or three sentences on the change and why.
 ### Open issues
 | Severity | Where | Issue |
 |---|---|---|
-| High | `app/routes.py` | Login cookie is no longer renewed |
+| High | `app/routers/dependencies.py` | Login cookie is no longer renewed |
 
 ### Not covered
 Anything that could not be checked from the code, such as behavior on a real Spotify device.

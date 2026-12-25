@@ -1,18 +1,12 @@
-"""Database tables. See data-model.md in specs/001-user-accounts."""
+"""Account, token and login tables. See data-model.md in specs/001-user-accounts."""
 
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, LargeBinary, Text, func, text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import ForeignKey, Index, func, text
+from sqlalchemy.orm import Mapped, mapped_column
 
-
-class Base(DeclarativeBase):
-    type_annotation_map = {
-        str: Text,
-        bytes: LargeBinary,
-        datetime: DateTime(timezone=True),
-    }
+from app.models.base import Base
 
 
 class Account(Base):

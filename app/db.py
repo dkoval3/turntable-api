@@ -5,6 +5,8 @@ import logging
 from sqlalchemy import URL, Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
+type Sessions = sessionmaker[Session]
+
 
 def _is_not_debug(record: logging.LogRecord) -> bool:
     return record.levelno > logging.DEBUG
@@ -17,6 +19,6 @@ def make_engine(database_url: str | URL) -> Engine:
     return create_engine(database_url, hide_parameters=True)
 
 
-def make_sessionmaker(engine: Engine) -> sessionmaker[Session]:
+def make_sessionmaker(engine: Engine) -> Sessions:
     # Objects stay readable after their transaction has finished.
     return sessionmaker(engine, expire_on_commit=False)

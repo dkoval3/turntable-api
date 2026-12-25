@@ -1,4 +1,4 @@
-# Adds what is needed for tests and type checks.
+# Adds what is needed for tests, type checks and linting.
 -r requirements.txt
 Pygments==2.21.0
 ast_serialize==0.13.1
@@ -12,4 +12,5 @@ packaging==26.4
 pathspec==1.1.1
 pluggy==1.7.0
 pytest==9.2.0
+ruff==0.17.8
 truststore==0.10.5

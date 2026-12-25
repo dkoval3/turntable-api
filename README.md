@@ -36,9 +36,15 @@ The API is then at `http://localhost:8000/api/v1`, with interactive docs at `htt
 ```bash
 pytest
 mypy app tests migrations
+ruff check              # add --fix to apply the safe fixes
+alembic check           # finds model changes that have no migration
 ```
 
 The tests need Postgres running. They create and use their own database, `turntable_test`, and leave your local data alone. Do not run two copies of the tests at once, because each test empties that database.
+
+`alembic check` compares the models with your local database, so run `alembic upgrade head` first.
+
+GitHub runs all four checks on every pull request and every push to `main` (see [`ci.yml`](.github/workflows/ci.yml)). To run them on a branch without a pull request, use **Run workflow** on the Actions tab, or `gh workflow run ci.yml --ref <branch>`.
 
 ## Server commands
 

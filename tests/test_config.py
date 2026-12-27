@@ -11,6 +11,9 @@ VARIABLES = [
     "LOGIN_BLOCK_MINUTES",
     "LOGIN_LIFETIME_DAYS",
     "COOKIE_SECURE",
+    "DEFAULT_SONG_LIMIT",
+    "DEFAULT_TIME_WINDOW_MINUTES",
+    "LIVE_CHECK_SECONDS",
 ]
 
 
@@ -30,6 +33,39 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.login_block_minutes == 15
     assert settings.login_lifetime_days == 30
     assert settings.cookie_secure is True
+
+
+def test_party_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://localhost/example")
+
+    settings = Settings()
+
+    assert settings.default_song_limit == 10
+    assert settings.default_time_window_minutes == 60
+    assert settings.live_check_seconds == 15
+
+
+@pytest.mark.parametrize(
+    ("variable", "lowest", "highest"),
+    [
+        ("DEFAULT_SONG_LIMIT", 0, 100),
+        ("DEFAULT_TIME_WINDOW_MINUTES", 1, 1440),
+        ("LIVE_CHECK_SECONDS", 1, 60),
+    ],
+)
+def test_party_setting_ranges(
+    monkeypatch: pytest.MonkeyPatch, variable: str, lowest: int, highest: int
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://localhost/example")
+
+    for value in (lowest, highest):
+        monkeypatch.setenv(variable, str(value))
+        assert getattr(Settings(), variable.lower()) == value
+    for value in (lowest - 1, highest + 1):
+        monkeypatch.setenv(variable, str(value))
+        with pytest.raises(ValidationError) as error:
+            Settings()
+        assert variable.lower() in str(error.value).lower()
 
 
 def test_database_url_is_required() -> None:

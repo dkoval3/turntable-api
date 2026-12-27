@@ -8,7 +8,7 @@ from getpass import getpass
 
 from app.config import Settings
 from app.db import Sessions, make_engine, make_sessionmaker
-from app.domain.accounts import Problem
+from app.domain.validation import Problem
 from app.services import accounts
 
 

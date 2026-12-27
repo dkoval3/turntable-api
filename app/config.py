@@ -14,3 +14,6 @@ class Settings(BaseSettings):
     # Browsers such as Chrome cap cookies at 400 days.
     login_lifetime_days: int = Field(default=30, ge=1, le=400)
     cookie_secure: bool = True
+    default_song_limit: int = -1
+    default_time_window_minutes: int = -1
+    live_check_seconds: int = -1

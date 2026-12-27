@@ -51,6 +51,11 @@ def use_login(
         return None if account_id is None else session.get(Account, account_id)
 
 
+def is_current(sessions: Sessions, login_token: str, now: datetime, lifetime: timedelta) -> bool:
+    """Whether the login could still be used. Does not renew it."""
+    raise NotImplementedError
+
+
 def log_in(
     sessions: Sessions,
     username: str,

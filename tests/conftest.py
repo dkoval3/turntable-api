@@ -3,26 +3,42 @@
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 from threading import Barrier
+from uuid import UUID
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import URL, Engine, make_url, text
+from sqlalchemy import URL, Engine, make_url, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
+from app.domain.parties.standings import Standing, StoredStanding
 from app.main import create_app
-from app.models import Account, AccountCreationToken, Base, Login
-from app.routers.dependencies import current_time
+from app.models import (
+    Account,
+    AccountCreationToken,
+    Base,
+    Login,
+    Participation,
+    Party,
+)
+from app.routers.dependencies import get_clock
 from app.security import hash_password, new_account_creation_token, new_login_token, sha256
 
 TEST_DATABASE = "turntable_test"
 PASSWORD = "correct-horse-battery"
+
+
+@cache
+def _password_hash() -> str:
+    """Hashing is slow on purpose, so accounts added directly share one hash."""
+    return hash_password(PASSWORD)
 
 
 class Clock:
@@ -53,7 +69,7 @@ class Database:
             username=username,
             email=f"{username}@example.com",
             display_name=username.title(),
-            password_hash=hash_password(PASSWORD),
+            password_hash=_password_hash(),
             is_admin=is_admin,
             created_at=self.clock.now,
         )
@@ -73,6 +89,81 @@ class Database:
                 )
             )
         return login_token
+
+    def add_party(
+        self,
+        admin: Account,
+        name: str = "Friday",
+        *,
+        default_song_limit: int = 10,
+        time_window_minutes: int = 60,
+        ended: bool = False,
+    ) -> Party:
+        """Adds a Party with the admin as its only member, as starting one does."""
+        party = Party(
+            name=name,
+            default_song_limit=default_song_limit,
+            time_window_minutes=time_window_minutes,
+            started_at=self.clock.now,
+            ended_at=self.clock.now if ended else None,
+        )
+        with self.sessions.begin() as session:
+            session.add(party)
+        self.add_participation(party, admin, "member")
+        return party
+
+    def end_party(self, party: Party) -> None:
+        with self.sessions.begin() as session:
+            session.execute(
+                update(Party).where(Party.id == party.id).values(ended_at=self.clock.now)
+            )
+
+    def add_participation(
+        self,
+        party: Party,
+        account: Account,
+        standing: Standing,
+        individual_song_limit: int | None = None,
+    ) -> None:
+        """Adds nothing for "none", which is what a user without a row has."""
+        if standing == "none":
+            return
+        with self.sessions.begin() as session:
+            session.add(
+                Participation(
+                    party_id=party.id,
+                    account_id=account.id,
+                    standing=standing,
+                    individual_song_limit=individual_song_limit,
+                )
+            )
+
+    def participation(self, party: Party, account: Account) -> Participation | None:
+        with self.sessions() as session:
+            return session.scalars(
+                select(Participation).where(
+                    Participation.party_id == party.id, Participation.account_id == account.id
+                )
+            ).one_or_none()
+
+    def standing(self, party: Party, account: Account) -> Standing:
+        participation = self.participation(party, account)
+        if participation is None:
+            return "none"
+        standing: StoredStanding = participation.standing
+        return standing
+
+    def party_rows(self) -> tuple[set[tuple[object, ...]], set[tuple[object, ...]]]:
+        """Everything stored about every Party, to check that nothing changed."""
+        with self.sessions() as session:
+            return (
+                {tuple(row) for row in session.execute(select(Party.__table__))},
+                {tuple(row) for row in session.execute(select(Participation.__table__))},
+            )
+
+    def active_party_id(self) -> UUID | None:
+        with self.sessions() as session:
+            return session.scalars(select(Party.id).where(Party.ended_at.is_(None))).one_or_none()
 
     def count(self, table: type[Base]) -> int:
         with self.sessions() as session:
@@ -132,6 +223,10 @@ def settings(database_url: URL) -> Settings:
         login_block_minutes=15,
         login_lifetime_days=30,
         cookie_secure=True,
+        default_song_limit=10,
+        default_time_window_minutes=60,
+        # The longest allowed, so that the regular check cannot hide a missing announcement.
+        live_check_seconds=60,
     )
 
 
@@ -142,7 +237,7 @@ def make_app(database: Database, clock: Clock) -> Iterator[Callable[[Settings], 
 
     def make(settings: Settings) -> FastAPI:
         app = create_app(settings)
-        app.dependency_overrides[current_time] = lambda: clock.now
+        app.dependency_overrides[get_clock] = lambda: lambda: clock.now
         apps.append(app)
         return app
 
@@ -159,6 +254,14 @@ def app(make_app: Callable[[Settings], FastAPI], settings: Settings) -> FastAPI:
 def new_device(app: FastAPI) -> TestClient:
     """A client with its own cookies. Uses https because the login cookie is Secure."""
     return TestClient(app, base_url="https://testserver")
+
+
+def logged_in_device(app: FastAPI, database: Database, account: Account) -> TestClient:
+    """A new device that is already logged in as the account."""
+    device = new_device(app)
+    login_token = database.add_login(account)
+    device.cookies.set("turntable_login", login_token, domain="testserver.local", path="/")
+    return device
 
 
 @pytest.fixture

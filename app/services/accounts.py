@@ -1,6 +1,7 @@
 """Creating accounts, and the tokens that allow it.
 
-Every public function here runs its own database transaction and is given the current time.
+Public functions here are given the current time if they need it. All except list_people run their
+own database transaction.
 """
 
 from collections.abc import Mapping
@@ -11,7 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db import Sessions
-from app.domain.accounts import DETAIL_FIELDS, Problem, clean_details
+from app.domain.accounts import DETAIL_FIELDS, Person, clean_details
+from app.domain.validation import Problem
 from app.models import Account, AccountCreationToken
 from app.security import hash_password, new_account_creation_token, sha256
 from app.services.logins import start_login
@@ -159,3 +161,11 @@ def _create_admin_once(
             raise AdminExistsError
         details = _check_details(session, submitted)
         return _add_account(session, details, now, is_admin=True)
+
+
+# Showing people to others
+
+
+def list_people(session: Session) -> list[Person]:
+    """Every account, without email addresses, read in the caller's transaction."""
+    raise NotImplementedError

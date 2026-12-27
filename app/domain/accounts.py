@@ -4,16 +4,21 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+from uuid import UUID
 
 from email_validator import validate_email
 
+from app.domain.validation import clean_name
+
 
 @dataclass(frozen=True)
-class Problem:
-    """Something wrong with one field. Never includes the submitted value."""
+class Person:
+    """An account as other people may see it. Never add an email address here."""
 
-    field: str
-    message: str
+    id: UUID
+    username: str
+    display_name: str
+    is_admin: bool
 
 
 def clean_username(value: str) -> str:
@@ -30,16 +35,6 @@ def _clean_email(value: str) -> str:
     return result.normalized
 
 
-def _clean_display_name(value: str) -> str:
-    value = value.strip()
-    if not 1 <= len(value) <= 50:
-        raise ValueError("Must be 1 to 50 characters")
-    # Cc is control characters and Cs is broken Unicode.
-    if any(unicodedata.category(character) in ("Cc", "Cs") for character in value):
-        raise ValueError("Contains characters that are not allowed")
-    return value
-
-
 def _clean_password(value: str) -> str:
     if not 8 <= len(value) <= 128:
         raise ValueError("Must be 8 to 128 characters")
@@ -51,7 +46,7 @@ def _clean_password(value: str) -> str:
 _CLEANERS = {
     "username": clean_username,
     "email": _clean_email,
-    "display_name": _clean_display_name,
+    "display_name": clean_name,
     "password": _clean_password,
 }
 

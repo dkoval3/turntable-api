@@ -149,7 +149,7 @@
 **⚠️ CRITICAL**: No behavior may be built until the owner has agreed to the tests
 
 - [X] T034 Check the tests in `tests/` against every acceptance scenario, edge case, requirement and success criterion in `specs/002-party-management/spec.md`, and against the plan's [table](plan.md#where-each-requirement-is-tested). Add anything missing, then repeat T033
-- [ ] T035 Show the owner the list of tests and the failing run from `tests/`, and **stop until they agree**. Then commit the stubs and tests on their own, and record the commit's hash here as the freeze commit: `__________`
+- [X] T035 Show the owner the list of tests and the failing run from `tests/`, and **stop until they agree**. Then commit the stubs and tests on their own, and record the commit's hash here as the freeze commit: `c4788c7`
 
 **Checkpoint**: The freeze commit exists
 
@@ -159,21 +159,21 @@
 
 **Purpose**: What every story needs. No story can start until this is done
 
-- [ ] T036 [P] Give the settings in `app/config.py` their real defaults and ranges: `DEFAULT_SONG_LIMIT` 10, "0 to 100"; `DEFAULT_TIME_WINDOW_MINUTES` 60, "1 to 1,440"; `LIVE_CHECK_SECONDS` 15, "1 to 60"
-- [ ] T037 [P] Implement `app/domain/song_limits.py`, checking for `None` and not for a false value
-- [ ] T038 [P] Implement `app/domain/parties/settings.py` with `clean_name`: "1 to 50 characters after removing surrounding spaces. No control characters or broken Unicode"; "Whole number from 0 to 100"; "Whole number from 1 to 1,440". Accept only `int`, and refuse `bool` explicitly. A present `null` is invalid
-- [ ] T039 [P] Implement `app/domain/parties/standings.py` from the [standings table](data-model.md#changes-of-standing)
-- [ ] T040 Implement `app/domain/parties/views.py`, using `song_limit` (after T037). Leave out fields a person may not see. Sort by lowercase username in Python, not Postgres
-- [ ] T041 [P] Implement `app/changes.py`, following [research §3](research.md#3-how-a-change-reaches-the-connections):
+- [X] T036 [P] Give the settings in `app/config.py` their real defaults and ranges: `DEFAULT_SONG_LIMIT` 10, "0 to 100"; `DEFAULT_TIME_WINDOW_MINUTES` 60, "1 to 1,440"; `LIVE_CHECK_SECONDS` 15, "1 to 60"
+- [X] T037 [P] Implement `app/domain/song_limits.py`, checking for `None` and not for a false value
+- [X] T038 [P] Implement `app/domain/parties/settings.py` with `clean_name`: "1 to 50 characters after removing surrounding spaces. No control characters or broken Unicode"; "Whole number from 0 to 100"; "Whole number from 1 to 1,440". Accept only `int`, and refuse `bool` explicitly. A present `null` is invalid
+- [X] T039 [P] Implement `app/domain/parties/standings.py` from the [standings table](data-model.md#changes-of-standing)
+- [X] T040 Implement `app/domain/parties/views.py`, using `song_limit` (after T037). Leave out fields a person may not see. Sort by lowercase username in Python, not Postgres
+- [X] T041 [P] Implement `app/changes.py`, following [research §3](research.md#3-how-a-change-reaches-the-connections):
   - `announce` sends an empty notification inside the caller's transaction
   - `Changes.listening` keeps one asynchronous psycopg connection with `autocommit`, the name `LISTENER_NAME` and short TCP keepalives. Convert SQLAlchemy's `postgresql+psycopg://` address to one psycopg accepts
   - it must not block or fail startup if Postgres is unavailable. If the connection is lost, log it without the address, try again every second, and wake every watcher once listening again
   - forget a watcher when its `watch` block ends
-- [ ] T042 Implement reading the state (after T040): `list_people` in `app/services/accounts.py`, selecting only the ID, username, display name and admin flag, and `read_state` in `app/services/parties.py`, in one `REPEATABLE READ` transaction
-- [ ] T043 Add private helpers to `app/services/parties.py` (after T042): one that locks the Party's row on condition that it has not ended, and raises `NoActivePartyError` or `PartyNotActiveError` otherwise; and one that finds the user (`UserNotFoundError` if missing) and their participation. Every action on an existing Party starts with the lock
-- [ ] T044 Implement `admin_account` (403 for others) and `json_object_for_admin` in `app/routers/dependencies.py`. Check the login, then the admin, then the body. A body that cannot be read or is not an object returns 422 with `field` `null` and "Must be a JSON object"
-- [ ] T045 Add the shared error responses to `app/routers/parties.py`, with the statuses and messages in [http-api.md](contracts/http-api.md#rules-for-every-endpoint), so that each endpoint does not repeat them
-- [ ] T046 Run `mypy app tests migrations`, `ruff check` and `pytest`
+- [X] T042 Implement reading the state (after T040): `list_people` in `app/services/accounts.py`, selecting only the ID, username, display name and admin flag, and `read_state` in `app/services/parties.py`, in one `REPEATABLE READ` transaction
+- [X] T043 Add private helpers to `app/services/parties.py` (after T042): one that locks the Party's row on condition that it has not ended, and raises `NoActivePartyError` or `PartyNotActiveError` otherwise; and one that finds the user (`UserNotFoundError` if missing) and their participation. Every action on an existing Party starts with the lock
+- [X] T044 Implement `admin_account` (403 for others) and `json_object_for_admin` in `app/routers/dependencies.py`. Check the login, then the admin, then the body. A body that cannot be read or is not an object returns 422 with `field` `null` and "Must be a JSON object"
+- [X] T045 Add the shared error responses to `app/routers/parties.py`, with the statuses and messages in [http-api.md](contracts/http-api.md#rules-for-every-endpoint), so that each endpoint does not repeat them
+- [X] T046 Run `mypy app tests migrations`, `ruff check` and `pytest`
 
 **Checkpoint**: `tests/test_config.py`, `tests/test_changes.py`, everything in `tests/domain/` and the original 131 tests pass
 
@@ -185,8 +185,8 @@
 
 **Independent Test**: Start a Party as the admin, see its name as another user, end it, and start a new one.
 
-- [ ] T047 [US1] Implement `start_party` and `end_party` in `app/services/parties.py`. Starting checks the settings, fills in the defaults it is given, adds the Party and makes the admin a `member`. Turn a conflict on `uq_parties_single_active` into `PartyAlreadyActiveError`. Ending sets only `ended_at`. Both call `announce` in the same transaction
-- [ ] T048 [US1] Implement `GET /parties/active`, `POST /parties` (201) and `POST /parties/{party_id}/end` (204) in `app/routers/parties.py`. Describe the request body in the API docs by hand, as `app/routers/accounts.py` does
+- [X] T047 [US1] Implement `start_party` and `end_party` in `app/services/parties.py`. Starting checks the settings, fills in the defaults it is given, adds the Party and makes the admin a `member`. Turn a conflict on `uq_parties_single_active` into `PartyAlreadyActiveError`. Ending sets only `ended_at`. Both call `announce` in the same transaction
+- [X] T048 [US1] Implement `GET /parties/active`, `POST /parties` (201) and `POST /parties/{party_id}/end` (204) in `app/routers/parties.py`. Describe the request body in the API docs by hand, as `app/routers/accounts.py` does
 
 **Checkpoint**: `test_start_end.py` passes apart from the ended-Party cases for later endpoints, and any case that views people through `GET /users`, which US3 adds. The simultaneous starts, and the permission cases for these endpoints, pass
 
@@ -198,8 +198,8 @@
 
 **Independent Test**: Ask as a user, approve as the admin, and see the user become a member. Repeat with a rejection.
 
-- [ ] T049 [US2] Implement `ask_to_join`, `join`, `approve` and `reject` in `app/services/parties.py`: lock, find the participation, apply the function from `standings.py`, save, and call `announce` if anything changed
-- [ ] T050 [US2] Implement `POST /parties/{party_id}/request` and `/join` (200, Party response), and `POST /parties/{party_id}/users/{account_id}/approve` and `/reject` (204) in `app/routers/parties.py`
+- [X] T049 [US2] Implement `ask_to_join`, `join`, `approve` and `reject` in `app/services/parties.py`: lock, find the participation, apply the function from `standings.py`, save, and call `announce` if anything changed
+- [X] T050 [US2] Implement `POST /parties/{party_id}/request` and `/join` (200, Party response), and `POST /parties/{party_id}/users/{account_id}/approve` and `/reject` (204) in `app/routers/parties.py`
 
 **Checkpoint**: All of `test_concurrency.py` passes. `test_join.py` passes apart from any case that views requests through `GET /users`, which US3 adds
 
@@ -211,8 +211,8 @@
 
 **Independent Test**: Invite a user, join as that user, and see them become a member with no further action by the admin.
 
-- [ ] T051 [US3] Implement `invite` in `app/services/parties.py`, in the same way as T049
-- [ ] T052 [US3] Implement `GET /users` and `POST /parties/{party_id}/users/{account_id}/invite` (204) in `app/routers/parties.py`
+- [X] T051 [US3] Implement `invite` in `app/services/parties.py`, in the same way as T049
+- [X] T052 [US3] Implement `GET /users` and `POST /parties/{party_id}/users/{account_id}/invite` (204) in `app/routers/parties.py`
 
 **Checkpoint**: `test_join.py` and `test_invite.py` pass
 
@@ -224,8 +224,8 @@
 
 **Independent Test**: Leave as a member, confirm that the member list is gone, and rejoin without approval.
 
-- [ ] T053 [US4] Implement `leave` in `app/services/parties.py`, keeping `individual_song_limit` (FR-017)
-- [ ] T054 [US4] Implement `POST /parties/{party_id}/leave` (200, Party response) in `app/routers/parties.py`. The admin gets 409 and is told to end the Party instead
+- [X] T053 [US4] Implement `leave` in `app/services/parties.py`, keeping `individual_song_limit` (FR-017)
+- [X] T054 [US4] Implement `POST /parties/{party_id}/leave` (200, Party response) in `app/routers/parties.py`. The admin gets 409 and is told to end the Party instead
 
 **Checkpoint**: `test_leave.py` passes
 
@@ -237,8 +237,8 @@
 
 **Independent Test**: Change the name, window, default limit and one user's limit, and confirm that each member sees the right values.
 
-- [ ] T055 [US5] Implement `change_settings`, `set_song_limit` and `remove_song_limit` in `app/services/parties.py`. Check the submitted values before locking the Party, so that 422 comes before 409. Save nothing if there is any problem
-- [ ] T056 [US5] Implement `PATCH /parties/{party_id}` (200, Party response) and `PUT` and `DELETE /parties/{party_id}/users/{account_id}/song-limit` (204) in `app/routers/parties.py`, with the bodies described in the API docs
+- [X] T055 [US5] Implement `change_settings`, `set_song_limit` and `remove_song_limit` in `app/services/parties.py`. Check the submitted values before locking the Party, so that 422 comes before 409. Save nothing if there is any problem
+- [X] T056 [US5] Implement `PATCH /parties/{party_id}` (200, Party response) and `PUT` and `DELETE /parties/{party_id}/users/{account_id}/song-limit` (204) in `app/routers/parties.py`, with the bodies described in the API docs
 
 **Checkpoint**: Everything in `tests/routers/parties/` passes, apart from the stream's cases in `test_permissions.py`
 
@@ -250,15 +250,15 @@
 
 **Independent Test**: Connect as the admin and a guest. Ask to join, approve and end the Party, and see each change reach the right connections.
 
-- [ ] T057 [P] [US6] Implement `is_current` in `app/services/logins.py`, without renewing the login, and call `announce` when logging out ends a login
-- [ ] T058 [P] [US6] Call `announce` when an account is created by sign-up in `app/services/accounts.py`
-- [ ] T059 [US6] Implement `live_events` in `app/services/live.py` (after T057), following [research §4 and §5](research.md#4-the-live-updates-endpoint). Start watching before the first read, and then repeat:
+- [X] T057 [P] [US6] Implement `is_current` in `app/services/logins.py`, without renewing the login, and call `announce` when logging out ends a login
+- [X] T058 [P] [US6] Call `announce` when an account is created by sign-up in `app/services/accounts.py`
+- [X] T059 [US6] Implement `live_events` in `app/services/live.py` (after T057), following [research §4 and §5](research.md#4-the-live-updates-endpoint). Start watching before the first read, and then repeat:
   1. clear the flag, before reading
   2. read the state, then check the login, both with `asyncio.to_thread`. Stop if the login has ended
   3. send `party`, and for the admin `users`, if different from the last one sent on this connection
   4. wait for the flag, for at most the check interval, holding no database connection
-- [ ] T060 [US6] Implement `GET /live` in `app/routers/live.py` with `EventSourceResponse` and `ServerSentEvent` from `fastapi.sse`. It requires and renews the login before the stream starts, and only turns what `live_events` gives into events
-- [ ] T061 [US6] Create `Changes` in `app/main.py`, keep it on `app.state`, and listen for as long as the app runs, using a lifespan function
+- [X] T060 [US6] Implement `GET /live` in `app/routers/live.py` with `EventSourceResponse` and `ServerSentEvent` from `fastapi.sse`. It requires and renews the login before the stream starts, and only turns what `live_events` gives into events
+- [X] T061 [US6] Create `Changes` in `app/main.py`, keep it on `app.state`, and listen for as long as the app runs, using a lifespan function
 
 **Checkpoint**: Every test passes
 
@@ -268,13 +268,13 @@
 
 **Purpose**: Documentation and final checks
 
-- [ ] T062 [P] Update `.env.example` with the three settings, their defaults and ranges
-- [ ] T063 [P] Update `README.md`: what the API now covers, links to this feature's documents, the structure (including `changes.py`), the three settings with ranges, `--timeout-graceful-shutdown 5` in the run command with the reason, and the direct Postgres connection each server needs, which must not go through a transaction-mode pooler
-- [ ] T064 Run `pytest`, `mypy app tests migrations`, `ruff check` and `alembic check`, and fix anything that fails in `app/` or `migrations/`
-- [ ] T065 Carry out every step of the manual check in `specs/002-party-management/quickstart.md`, with two real servers. Correct the quickstart if it is wrong
-- [ ] T066 Compare the result with `../turntable-spec/description.md`, the constitution, and every acceptance scenario in `specs/002-party-management/spec.md`. If anything differs, stop and ask the owner
-- [ ] T067 Run `git diff <freeze commit> -- tests` with the hash from T035, and confirm that it matches the changes reported to the owner. If there were none, say so
-- [ ] T068 Update the `turntable-api` row, the run command and any other affected commands in `../CLAUDE.md`
+- [X] T062 [P] Update `.env.example` with the three settings, their defaults and ranges
+- [X] T063 [P] Update `README.md`: what the API now covers, links to this feature's documents, the structure (including `changes.py`), the three settings with ranges, `--timeout-graceful-shutdown 5` in the run command with the reason, and the direct Postgres connection each server needs, which must not go through a transaction-mode pooler
+- [X] T064 Run `pytest`, `mypy app tests migrations`, `ruff check` and `alembic check`, and fix anything that fails in `app/` or `migrations/`
+- [X] T065 Carry out every step of the manual check in `specs/002-party-management/quickstart.md`, with two real servers. Correct the quickstart if it is wrong
+- [X] T066 Compare the result with `../turntable-spec/description.md`, the constitution, and every acceptance scenario in `specs/002-party-management/spec.md`. If anything differs, stop and ask the owner
+- [X] T067 Run `git diff <freeze commit> -- tests` with the hash from T035, and confirm that it matches the changes reported to the owner. If there were none, say so
+- [X] T068 Update the `turntable-api` row, the run command and any other affected commands in `../CLAUDE.md`
 
 **Checkpoint**: The feature is done. Only now may the pull request be opened, because CI fails between the freeze and the end of Phase 10
 

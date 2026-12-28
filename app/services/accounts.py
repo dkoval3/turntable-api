@@ -1,16 +1,18 @@
 """Creating accounts, and the tokens that allow it.
 
-Public functions here are given the current time if they need it. All except list_people run their
-own database transaction.
+Public functions here are given the current time if they need it. All except list_people and
+person_exists run their own database transaction.
 """
 
 from collections.abc import Mapping
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.changes import announce
 from app.db import Sessions
 from app.domain.accounts import DETAIL_FIELDS, Person, clean_details
 from app.domain.validation import Problem
@@ -118,6 +120,7 @@ def _sign_up_once(
         details = _check_details(session, submitted)
         account = _add_account(session, details, now)
         token.used_by_account_id = account.id
+        announce(session)  # the admin sees every user
         return account, start_login(session, account, now)
 
 
@@ -168,4 +171,12 @@ def _create_admin_once(
 
 def list_people(session: Session) -> list[Person]:
     """Every account, without email addresses, read in the caller's transaction."""
-    raise NotImplementedError
+    rows = session.execute(
+        select(Account.id, Account.username, Account.display_name, Account.is_admin)
+    )
+    return [Person(*row) for row in rows]
+
+
+def person_exists(session: Session, account_id: UUID) -> bool:
+    """Whether any account has this ID, read in the caller's transaction."""
+    return session.scalar(select(Account.id).where(Account.id == account_id)) is not None

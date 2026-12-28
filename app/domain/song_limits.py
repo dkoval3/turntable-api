@@ -3,4 +3,5 @@
 
 def song_limit(individual: int | None, default: int) -> int:
     """The limit that applies to a user: their own if they have one, or the Party's default."""
-    raise NotImplementedError
+    # Not "individual or default", because 0 is a real limit.
+    return default if individual is None else individual

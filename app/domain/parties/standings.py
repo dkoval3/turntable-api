@@ -9,6 +9,9 @@ from typing import Literal
 type StoredStanding = Literal["requested", "rejected", "invited", "member", "left"]
 type Standing = Literal["none"] | StoredStanding
 
+# Approval lasts until the Party ends, so people who left still have it.
+_APPROVED: tuple[Standing, ...] = ("invited", "member", "left")
+
 
 class NotApprovedError(Exception):
     """Joining needs an invite, or a request that the admin approved."""
@@ -27,29 +30,43 @@ class AdminCannotLeaveError(Exception):
 
 
 def ask_to_join(current: Standing) -> Standing:
-    raise NotImplementedError
+    return "member" if current in _APPROVED else "requested"
 
 
 def join(current: Standing) -> Standing:
-    raise NotImplementedError
+    if current not in _APPROVED:
+        raise NotApprovedError
+    return "member"
 
 
 def leave(current: Standing, *, is_admin: bool) -> Standing:
-    raise NotImplementedError
+    if is_admin:
+        raise AdminCannotLeaveError
+    return "left" if current == "member" else current
 
 
 def invite(current: Standing) -> Standing:
-    raise NotImplementedError
+    if current == "requested":
+        return "member"
+    return current if current in _APPROVED else "invited"
 
 
 def approve(current: Standing) -> Standing:
-    raise NotImplementedError
+    _check_waiting(current)
+    return "member"
 
 
 def reject(current: Standing) -> Standing:
-    raise NotImplementedError
+    _check_waiting(current)
+    return "rejected"
+
+
+def _check_waiting(current: Standing) -> None:
+    if current != "requested":
+        raise NoWaitingRequestError
 
 
 def check_limit_allowed(current: Standing) -> None:
     """Raise an error unless the user may have an individual song limit."""
-    raise NotImplementedError
+    if current not in _APPROVED:
+        raise LimitNotAllowedError

@@ -99,6 +99,22 @@ def test_reconnecting_gives_the_current_state(
     assert content["party"]["standing"] == "member"
 
 
+def test_disconnecting_stops_watching(
+    app: FastAPI, sam_client: TestClient, connect: Connect
+) -> None:
+    """Otherwise a server would slowly fill up with connections that have closed."""
+    stream = connect(sam_client)
+    stream.next()
+    assert app.state.changes.watcher_count == 1
+
+    stream.disconnect()
+
+    deadline = time.monotonic() + LiveUpdates.TIME_LIMIT
+    while app.state.changes.watcher_count > 0:
+        assert time.monotonic() < deadline, "Still watching"
+        time.sleep(0.05)
+
+
 # Who is sent each change
 
 

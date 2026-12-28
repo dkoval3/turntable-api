@@ -1,5 +1,6 @@
 """What endpoints can ask FastAPI for, such as the current time and who is logged in."""
 
+import json
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -58,7 +59,9 @@ type LoggedInAccount = Annotated[Account, Depends(logged_in_account)]
 
 def admin_account(account: LoggedInAccount) -> Account:
     """Require the admin's login."""
-    raise NotImplementedError
+    if not account.is_admin:
+        raise HTTPException(403, "Only the admin can do this")
+    return account
 
 
 type AdminAccount = Annotated[Account, Depends(admin_account)]
@@ -66,7 +69,14 @@ type AdminAccount = Annotated[Account, Depends(admin_account)]
 
 async def json_object_for_admin(request: Request, admin: AdminAccount) -> Mapping[str, object]:
     """Read a JSON object, after checking that the admin sent it."""
-    raise NotImplementedError
+    # FastAPI would read the body first, and return 422 even without a login.
+    try:
+        body = json.loads(await request.body())
+    except (ValueError, RecursionError):
+        body = None
+    if not isinstance(body, dict):
+        raise HTTPException(422, [{"field": None, "message": "Must be a JSON object"}])
+    return body
 
 
 type AdminJsonBody = Annotated[Mapping[str, object], Depends(json_object_for_admin)]

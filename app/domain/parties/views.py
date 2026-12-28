@@ -8,6 +8,7 @@ from uuid import UUID
 
 from app.domain.accounts import Person
 from app.domain.parties.standings import Standing
+from app.domain.song_limits import song_limit
 
 # What the views are built from
 
@@ -91,9 +92,53 @@ class UserList:
 
 def party_view(state: PartyState, account_id: UUID) -> PartyResponse:
     """The active Party as one user may see it."""
-    raise NotImplementedError
+    party = state.party
+    if party is None:
+        return PartyResponse(None)
+
+    me = next(user for user in state.participants if user.person.id == account_id)
+    if me.standing != "member":
+        return PartyResponse(PartySummary(party.id, party.name, me.standing))
+
+    member_party = MemberParty(
+        id=party.id,
+        name=party.name,
+        standing=me.standing,
+        time_window_minutes=party.time_window_minutes,
+        song_limit=song_limit(me.individual_song_limit, party.default_song_limit),
+        members=[
+            Member(user.person.username, user.person.display_name)
+            for user in _by_username(state.participants)
+            if user.standing == "member"
+        ],
+    )
+    if not me.person.is_admin:
+        return PartyResponse(member_party)
+    return PartyResponse(
+        AdminParty(**vars(member_party), default_song_limit=party.default_song_limit)
+    )
 
 
 def user_list(state: PartyState) -> UserList:
     """Every user, for the admin only."""
-    raise NotImplementedError
+    party = state.party
+    return UserList(
+        [
+            UserEntry(
+                id=user.person.id,
+                username=user.person.username,
+                display_name=user.person.display_name,
+                standing=user.standing,
+                song_limit=None
+                if party is None
+                else song_limit(user.individual_song_limit, party.default_song_limit),
+                individual_song_limit=user.individual_song_limit,
+            )
+            for user in _by_username(state.participants)
+        ]
+    )
+
+
+def _by_username(participants: tuple[Participant, ...]) -> list[Participant]:
+    """Sorted here and not by Postgres, whose order depends on how it was set up."""
+    return sorted(participants, key=lambda user: user.person.username.lower())

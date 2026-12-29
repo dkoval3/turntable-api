@@ -1,5 +1,7 @@
 """What endpoints can ask FastAPI for, such as the current time and who is logged in."""
 
+import json
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -11,10 +13,16 @@ from app.models import Account
 from app.routers.login_cookie import LOGIN_COOKIE, set_login_cookie
 from app.services import logins
 
+type Clock = Callable[[], datetime]
 
-def current_time() -> datetime:
+
+def get_clock() -> Clock:
     """The only place requests get the time from, so that tests can replace it."""
-    return datetime.now(UTC)
+    return lambda: datetime.now(UTC)
+
+
+def current_time(clock: Annotated[Clock, Depends(get_clock)]) -> datetime:
+    return clock()
 
 
 def get_settings(request: Request) -> Settings:
@@ -47,3 +55,28 @@ def logged_in_account(
 
 
 type LoggedInAccount = Annotated[Account, Depends(logged_in_account)]
+
+
+def admin_account(account: LoggedInAccount) -> Account:
+    """Require the admin's login."""
+    if not account.is_admin:
+        raise HTTPException(403, "Only the admin can do this")
+    return account
+
+
+type AdminAccount = Annotated[Account, Depends(admin_account)]
+
+
+async def json_object_for_admin(request: Request, admin: AdminAccount) -> Mapping[str, object]:
+    """Read a JSON object, after checking that the admin sent it."""
+    # FastAPI would read the body first, and return 422 even without a login.
+    try:
+        body = json.loads(await request.body())
+    except (ValueError, RecursionError):
+        body = None
+    if not isinstance(body, dict):
+        raise HTTPException(422, [{"field": None, "message": "Must be a JSON object"}])
+    return body
+
+
+type AdminJsonBody = Annotated[Mapping[str, object], Depends(json_object_for_admin)]

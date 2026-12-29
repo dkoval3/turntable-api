@@ -7,10 +7,11 @@ database transaction.
 import math
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.changes import announce
 from app.db import Sessions
 from app.domain.accounts import clean_username
 from app.models import Account, Login, LoginFailures
@@ -36,6 +37,10 @@ def start_login(session: Session, account: Account, now: datetime) -> str:
     return login_token
 
 
+def _is_usable(login_token: str, now: datetime, lifetime: timedelta) -> ColumnElement[bool]:
+    return and_(Login.token_hash == sha256(login_token), Login.last_used_at > now - lifetime)
+
+
 def use_login(
     sessions: Sessions, login_token: str, now: datetime, lifetime: timedelta
 ) -> Account | None:
@@ -44,11 +49,20 @@ def use_login(
         # Checking and renewing in one statement means a lapsed login cannot be revived.
         account_id = session.scalar(
             update(Login)
-            .where(Login.token_hash == sha256(login_token), Login.last_used_at > now - lifetime)
+            .where(_is_usable(login_token, now, lifetime))
             .values(last_used_at=now)
             .returning(Login.account_id)
         )
         return None if account_id is None else session.get(Account, account_id)
+
+
+def is_current(sessions: Sessions, login_token: str, now: datetime, lifetime: timedelta) -> bool:
+    """Whether the login could still be used. Does not renew it."""
+    with sessions() as session:
+        login_id = session.scalar(
+            select(Login.id).where(_is_usable(login_token, now, lifetime))
+        )
+        return login_id is not None
 
 
 def log_in(
@@ -115,4 +129,8 @@ def _find_account(session: Session, username: str) -> Account | None:
 def log_out(sessions: Sessions, login_token: str) -> None:
     """End one device's login. Does nothing if it has already ended."""
     with sessions.begin() as session:
-        session.execute(delete(Login).where(Login.token_hash == sha256(login_token)))
+        ended = session.scalar(
+            delete(Login).where(Login.token_hash == sha256(login_token)).returning(Login.id)
+        )
+        if ended is not None:
+            announce(session)  # live updates that use this login must stop

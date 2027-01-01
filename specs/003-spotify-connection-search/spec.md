@@ -27,7 +27,7 @@ A member of the active Party types some text and gets matching songs from Spotif
 3. **Given** a search with no matches, **When** the member searches, **Then** they get an empty list and not an error.
 4. **Given** a user who is not a member of the active Party, or no active Party, **When** they search, **Then** the attempt is refused.
 5. **Given** a search made less than 10 minutes ago, **When** any member makes the same search, **Then** they get the saved results and Spotify is not asked again.
-6. **Given** a member who has made 30 searches in the last minute, **When** they search again, **Then** the attempt is refused and they are told when to try again. Other members can still search.
+6. **Given** a member with 30 searches sent to Spotify in the last minute, **When** they make a search with no saved results, **Then** the attempt is refused and they are told when to try again. They can still get saved results, and other members can still search.
 
 ---
 
@@ -87,7 +87,7 @@ The admin is warned before the connection expires and reconnects. They can also 
 - **FR-005**: Search text MUST be 1 to 250 characters long after removing surrounding spaces.
 - **FR-006**: Results MUST be limited to songs available in one country, which MUST be configurable and is the United States by default.
 - **FR-007**: Results MUST be reused for the same search and page by any member for 10 minutes (configurable), and MUST NOT be used after that. Capitals and surrounding spaces do not make a search different.
-- **FR-008**: Each member MUST be limited to 30 searches in any 60 seconds (the number is configurable). Asking for more results and getting saved results both count.
+- **FR-008**: Each member MUST be limited to 30 searches sent to Spotify in any 60 seconds (the number is configurable). Asking for more results counts too, unless they are saved. Saved results never count, and MUST still work once the limit is reached.
 - **FR-009**: When Spotify limits requests, the app MUST NOT send it more searches until the time Spotify gives has passed.
 
 **Connection**

@@ -37,6 +37,9 @@ jobs:
     env:
       # The throwaway database above, so this password is not a secret.
       DATABASE_URL: postgresql+psycopg://turntable:turntable@localhost:5432/turntable
+      # Made up, so not secrets. The settings are required, but no check calls Spotify.
+      SPOTIFY_CLIENT_ID: made-up-client-id
+      SPOTIFY_CLIENT_SECRET: made-up-client-secret
 
     steps:
       - name: Check out the code

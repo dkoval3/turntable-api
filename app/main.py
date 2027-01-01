@@ -8,9 +8,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.changes import Changes
+from app.clients.spotify import SpotifyClient
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
-from app.routers import accounts, live, logins, parties
+from app.routers import accounts, live, logins, parties, search
+from app.services.search_storage import PostgresSearchStorage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -20,8 +22,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = make_engine(settings.database_url)
     app.state.sessions = make_sessionmaker(app.state.engine)
     app.state.changes = Changes(settings.database_url)
+    app.state.spotify = SpotifyClient(
+        settings.spotify_client_id, settings.spotify_client_secret, settings.spotify_country
+    )
+    app.state.search_storage = PostgresSearchStorage(app.state.sessions)
     app.add_exception_handler(RequestValidationError, _invalid_request)
-    for router in (accounts.router, logins.router, parties.router, live.router):
+    for router in (accounts.router, logins.router, parties.router, live.router, search.router):
         app.include_router(router, prefix="/api/v1")
     return app
 

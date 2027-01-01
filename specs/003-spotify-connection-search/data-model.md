@@ -20,7 +20,7 @@ Saving a result also deletes every row that is too old. After changing `SPOTIFY_
 | Column | Type | Rules |
 |---|---|---|
 | `account_id` | uuid | Primary key. References `accounts` |
-| `searched_at` | timestamptz[] | This member's searches in the last 60 seconds. Older ones are dropped on each search. Refused searches are not added |
+| `searched_at` | timestamptz[] | This member's searches sent to Spotify in the last 60 seconds. Older ones are dropped when one is added |
 
 ### spotify_pauses
 
@@ -35,7 +35,7 @@ The three tables above are only used through `SearchStorage`, an abstract class 
 
 | Method | Does |
 |---|---|
-| `count_search(account_id, now, limit)` | Counts a search, or returns the seconds to wait if the limit is reached. Uses the rule in `domain/search_limit.py` |
+| `count_search(account_id, now, limit)` | Counts a search about to be sent to Spotify, or returns the seconds to wait if the limit is reached. Uses the rule in `domain/search_limit.py` |
 | `find_results(search_text, page, now, lifetime)` | Returns saved results that are still usable, if any |
 | `save_results(search_text, page, results, now, lifetime)` | Saves results, and deletes those that are too old |
 | `paused_until()` | Returns when searches may be sent to Spotify again, if there has been a pause |
@@ -86,7 +86,7 @@ Deleted when used. Starting an attempt also deletes expired ones.
 | `SPOTIFY_CLIENT_ID` | none, required | The Spotify app |
 | `SPOTIFY_CLIENT_SECRET` | none, required | Its secret |
 | `SPOTIFY_COUNTRY` | `US` | Two-letter country that songs must be available in |
-| `SEARCH_LIMIT_PER_MINUTE` | 30 | Searches each member can make in any 60 seconds (1 to 1,000) |
+| `SEARCH_LIMIT_PER_MINUTE` | 30 | Searches sent to Spotify for each member in any 60 seconds (1 to 1,000) |
 | `SEARCH_REUSE_MINUTES` | 10 | How long results are reused (1 to 60) |
 | `SPOTIFY_REDIRECT_URI` | none, required (Part B) | This API's callback address, exactly as registered with Spotify |
 | `SPOTIFY_RETURN_URL` | empty (Part B) | Client address to send the admin to after connecting. If empty, the API shows a simple page |

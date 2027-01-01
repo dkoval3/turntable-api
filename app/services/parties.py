@@ -40,6 +40,10 @@ class UserNotFoundError(Exception):
     """No account has this ID."""
 
 
+class NotAMemberError(Exception):
+    """Only members of the Party can do this."""
+
+
 class InvalidSettingsError(Exception):
     def __init__(self, problems: list[Problem]) -> None:
         super().__init__("Invalid Party settings")
@@ -71,6 +75,11 @@ def read_state(sessions: Sessions) -> PartyState:
             party.id, party.name, party.default_song_limit, party.time_window_minutes
         )
         return PartyState(active_party, tuple(participants))
+
+
+def check_member(sessions: Sessions, party_id: UUID, account_id: UUID) -> None:
+    """Refuse anyone who is not a member of this Party, or if it is not active."""
+    raise NotImplementedError
 
 
 # Shared by the actions below

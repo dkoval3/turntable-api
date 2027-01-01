@@ -1,5 +1,6 @@
 """Shared test tools. Tests use their own database on the local Postgres server."""
 
+import os
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -16,9 +17,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import URL, Engine, make_url, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.clients.spotify import SpotifyClient
 from app.config import Settings
 from app.db import make_engine, make_sessionmaker
 from app.domain.parties.standings import Standing, StoredStanding
+from app.domain.songs import Artwork, Song, SongPage
 from app.main import create_app
 from app.models import (
     Account,
@@ -28,11 +31,17 @@ from app.models import (
     Participation,
     Party,
 )
-from app.routers.dependencies import get_clock
+from app.routers.dependencies import get_clock, get_spotify
 from app.security import hash_password, new_account_creation_token, new_login_token, sha256
 
 TEST_DATABASE = "turntable_test"
 PASSWORD = "correct-horse-battery"
+
+# Made up. The app refuses to start without them, and this replaces any real ones in .env.
+SPOTIFY_CLIENT_ID = "made-up-client-id"
+SPOTIFY_CLIENT_SECRET = "made-up-client-secret"
+os.environ["SPOTIFY_CLIENT_ID"] = SPOTIFY_CLIENT_ID
+os.environ["SPOTIFY_CLIENT_SECRET"] = SPOTIFY_CLIENT_SECRET
 
 
 @cache
@@ -170,6 +179,41 @@ class Database:
             return session.query(table).count()
 
 
+def a_song(title: str = "Dreams") -> Song:
+    """A song with every detail, whose title tells it apart from others."""
+    return Song(
+        id=f"id-of-{title}",
+        title=title,
+        artists=["Fleetwood Mac", "Stevie Nicks"],
+        album="Rumours",
+        artwork=[
+            Artwork("https://i.scdn.co/image/large", 640, 640),
+            Artwork("https://i.scdn.co/image/small", 64, 64),
+        ],
+        duration_ms=257800,
+        explicit=False,
+        spotify_url=f"https://open.spotify.com/track/{title}",
+    )
+
+
+class FakeSpotify(SpotifyClient):
+    """Answers searches without calling Spotify, and records them."""
+
+    def __init__(self) -> None:
+        self.searches: list[tuple[str, int]] = []
+        # Given for every search until a test changes it. None gives each search its own song.
+        self.results: SongPage | None = None
+        # Raised instead of answering, until a test clears it.
+        self.error: Exception | None = None
+
+    def search(self, text: str, page: int, now: datetime) -> SongPage:
+        self.searches.append((text, page))
+        if self.error is not None:
+            raise self.error
+        # Numbered, so that a new answer to the same search is different from a saved one.
+        return self.results or SongPage([a_song(f"Song {len(self.searches)}")], page + 1)
+
+
 @pytest.fixture(scope="session")
 def database_url() -> URL:
     """Creates the test database if it is missing, and applies the real migrations."""
@@ -227,17 +271,30 @@ def settings(database_url: URL) -> Settings:
         default_time_window_minutes=60,
         # The longest allowed, so that the regular check cannot hide a missing announcement.
         live_check_seconds=60,
+        spotify_client_id=SPOTIFY_CLIENT_ID,
+        spotify_client_secret=SPOTIFY_CLIENT_SECRET,
+        spotify_country="US",
+        search_limit_per_minute=30,
+        search_reuse_minutes=10,
     )
 
 
 @pytest.fixture
-def make_app(database: Database, clock: Clock) -> Iterator[Callable[[Settings], FastAPI]]:
-    """Builds apps with any settings."""
+def spotify() -> FakeSpotify:
+    return FakeSpotify()
+
+
+@pytest.fixture
+def make_app(
+    database: Database, clock: Clock, spotify: FakeSpotify
+) -> Iterator[Callable[[Settings], FastAPI]]:
+    """Builds apps with any settings. Two apps in one test act as two servers."""
     apps: list[FastAPI] = []
 
     def make(settings: Settings) -> FastAPI:
         app = create_app(settings)
         app.dependency_overrides[get_clock] = lambda: lambda: clock.now
+        app.dependency_overrides[get_spotify] = lambda: spotify
         apps.append(app)
         return app
 

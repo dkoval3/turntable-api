@@ -8,10 +8,12 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, Response
 
 from app import db
+from app.clients.spotify import SpotifyClient
 from app.config import Settings
 from app.models import Account
 from app.routers.login_cookie import LOGIN_COOKIE, set_login_cookie
 from app.services import logins
+from app.services.search_storage import SearchStorage
 
 type Clock = Callable[[], datetime]
 
@@ -35,9 +37,22 @@ def get_sessions(request: Request) -> db.Sessions:
     return sessions
 
 
+def get_spotify(request: Request) -> SpotifyClient:
+    """The only place requests get the Spotify client from, so that tests can replace it."""
+    spotify: SpotifyClient = request.app.state.spotify
+    return spotify
+
+
+def get_search_storage(request: Request) -> SearchStorage:
+    storage: SearchStorage = request.app.state.search_storage
+    return storage
+
+
 type Now = Annotated[datetime, Depends(current_time)]
 type AppSettings = Annotated[Settings, Depends(get_settings)]
 type Sessions = Annotated[db.Sessions, Depends(get_sessions)]
+type Spotify = Annotated[SpotifyClient, Depends(get_spotify)]
+type Storage = Annotated[SearchStorage, Depends(get_search_storage)]
 
 
 def logged_in_account(

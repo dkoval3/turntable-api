@@ -35,10 +35,10 @@ For members of the active Party. `page` is 1 to 100, and 1 if left out.
 | 422 | `q` is missing, is not 1 to 250 characters after trimming, or contains control characters. `page` is out of range |
 | 409 | `party_id` is not the active Party, as in feature 002 |
 | 403 | Not a member of the Party |
-| 429 | Over the member's search limit. `Retry-After` says how many seconds to wait |
+| 429 | Over the member's search limit, and there is no saved result. `Retry-After` says how many seconds to wait |
 | 503 | Spotify is down or limiting requests, and there is no saved result. Includes `Retry-After` if known |
 
-A search counts toward the limit once it passes the 422, 409 and 403 checks, even if it then gets a saved result or a 503.
+Only searches sent to Spotify count toward the limit, even if Spotify then fails. While Spotify is limiting requests, a search without a saved result gets 503, even if the member is over their limit.
 
 ## Connection
 

@@ -81,7 +81,7 @@ app/
 ├── domain/songs.py             + Song, a page of songs, and valid search text
 ├── domain/search_limit.py      + Whether a member may search now, from their recent searches
 ├── models/search.py            + SavedSearch, RecentSearches, SpotifyPause
-├── services/search.py          + Limit, then saved results, then Spotify
+├── services/search.py          + Saved results, then the pause, then the limit, then Spotify
 ├── services/search_storage.py  + SearchStorage (abstract) and PostgresSearchStorage
 ├── services/parties.py         ~ check_member, for features that need membership
 ├── routers/search.py           + The search endpoint

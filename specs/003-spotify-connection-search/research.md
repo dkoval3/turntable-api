@@ -30,11 +30,12 @@ Part B (the connection) relied on two things that Spotify's documentation descri
 ## 4. Searching
 
 - **Country**: always sent. Songs that Spotify marks as unplayable are left out.
-- **More results**: there is another page when Spotify's `next` is filled in. Its `total` changes between pages, so it is not used or returned.
+- **More results**: there is another page when Spotify's `next` is filled in, as its [paging guide](https://developer.spotify.com/documentation/web-api/concepts/api-calls) says.
+- **Spotify's `total` is ignored, and never returned**: it changes from page to page. In the prototype (`search-pages`, 2026-12-30), one search gave 27, 44, 64 and 1000 on its first four pages, and the same again when repeated. It returned 200 songs and had more. [Another developer](https://community.spotify.com/forum/en/discussion/7566339/the-total-count-changes-with-each-offset-with-the-spotify-search-api) reports the same, and it was first reported [in 2016](https://github.com/spotify/web-api/issues/201). Clients cannot show a number of results.
 - **Repeats**: Spotify can return the same song on two pages. The API passes pages on unchanged, and clients drop repeats.
 - **429**: save the time from `Retry-After`, or 30 seconds if it is missing, and refuse searches that need Spotify until then. This covers both ordinary limits and `QUOTA_EXCEEDED`.
 - **401**: get a new app token and try once more. Searching is safe to repeat.
-- **Search limit**: one row per member holds the times of their recent searches. Locking it makes simultaneous searches count one at a time, as for failed logins in feature 001.
+- **Search limit**: one row per member holds the times of their recent searches sent to Spotify. Saved results use no quota, so they do not count. Locking it makes simultaneous searches count one at a time, as for failed logins in feature 001.
 
 ## 5. Connecting
 

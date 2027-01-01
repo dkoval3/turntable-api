@@ -1,10 +1,19 @@
-"""Secrets stay out of logs, errors and responses (SC-008, FR-028 to FR-030)."""
+"""Secrets stay out of logs, errors and responses.
 
+SC-008 and FR-028 to FR-030 of feature 001, and FR-019 and SC-005 of feature 003.
+"""
+
+import base64
 import logging
+import time
 import traceback
 from collections.abc import Callable
+from threading import Thread
+from uuid import uuid4
 
+import httpx2
 import pytest
+import uvicorn
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
@@ -12,11 +21,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import cli
+from app.clients.spotify import SpotifyClient
 from app.config import Settings
 from app.models import Account
+from app.routers.dependencies import get_spotify
 from app.security import hash_password
 from app.services import accounts
-from tests.conftest import Clock, Database, new_device
+from tests.conftest import Clock, Database, logged_in_device, new_device
 
 ACCOUNTS = "/api/v1/accounts"
 LOGIN = "/api/v1/login"
@@ -148,3 +159,109 @@ def test_database_error_hides_submitted_values(
     for secret in [PASSWORD, password_hash, token]:
         assert secret not in logs
     assert database.count(Account) == 0
+
+
+# Searching
+
+SEARCH_TEXT = "private-search-text"
+
+
+def test_no_spotify_credential_is_logged_or_returned(
+    log_everything: None,
+    make_app: Callable[[Settings], FastAPI],
+    settings: Settings,
+    database: Database,
+    clock: Clock,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Uses the real client. Spotify's answers repeat the secrets, as an error page might."""
+    app_tokens = [f"secret-app-token-{number}" for number in range(3)]
+    answers: list[httpx2.Response | Exception] = []
+
+    def spotify(request: httpx2.Request) -> httpx2.Response:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def token(number: int) -> httpx2.Response:
+        body = {"access_token": app_tokens[number], "expires_in": 3600}
+        return httpx2.Response(200, json=body)
+
+    leak = " ".join([settings.spotify_client_secret, *app_tokens, SEARCH_TEXT])
+    app = make_app(settings)
+    client = SpotifyClient(
+        settings.spotify_client_id,
+        settings.spotify_client_secret,
+        settings.spotify_country,
+        httpx2.MockTransport(spotify),
+    )
+    app.dependency_overrides[get_spotify] = lambda: client
+    admin = database.add_account("dane", is_admin=True)
+    party = database.add_party(admin)
+    device = logged_in_device(app, database, admin)
+    responses: list[Response] = []
+
+    def search(*spotify_answers: httpx2.Response | Exception) -> int:
+        answers.extend(spotify_answers)
+        # Each search is different, so that none gets a saved result.
+        text = f"{SEARCH_TEXT} {len(responses)}"
+        response = device.get(f"/api/v1/parties/{party.id}/song-search", params={"q": text})
+        responses.append(response)
+        assert response.status_code in (200, 503)
+        assert answers == []  # every answer was asked for
+        return response.status_code
+
+    nothing = httpx2.Response(200, json={"tracks": {"items": [], "next": None}})
+    assert search(httpx2.Response(400, text=leak)) == 503
+    assert search(token(0), nothing) == 200
+    assert search(httpx2.Response(500, text=leak)) == 503
+    assert search(httpx2.Response(200, text=leak)) == 503
+    assert search(httpx2.ReadTimeout(leak)) == 503
+    assert search(httpx2.Response(401, text=leak), token(1), nothing) == 200
+    assert search(httpx2.Response(401, text=leak), token(2), httpx2.Response(401, text=leak)) == 503
+    assert search(httpx2.Response(429, text=leak)) == 503
+
+    credentials = f"{settings.spotify_client_id}:{settings.spotify_client_secret}"
+    secrets = [
+        settings.spotify_client_secret,
+        base64.b64encode(credentials.encode()).decode(),
+        *app_tokens,
+    ]
+    output = capsys.readouterr()
+    logs = caplog.text
+    assert "INSERT INTO recent_searches" in logs  # the database logs really were captured
+    for secret in [*secrets, SEARCH_TEXT]:
+        assert secret not in logs
+        assert secret not in output.out + output.err
+        for response in responses:
+            assert secret not in response.text
+            assert secret not in str(response.headers)
+
+
+def test_the_access_log_leaves_out_what_was_asked(
+    log_everything: None, app: FastAPI, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Uses a real server, because only that writes this log."""
+    path = f"/api/v1/parties/{uuid4()}/song-search"
+    server = uvicorn.Server(uvicorn.Config(app, port=0, log_config=None))
+    thread = Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started:
+            assert thread.is_alive() and time.monotonic() < deadline, "The server did not start"
+            time.sleep(0.01)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        httpx2.get(f"http://127.0.0.1:{port}{path}", params={"q": SEARCH_TEXT})
+        httpx2.get(f"http://127.0.0.1:{port}/api/v1/accounts/me")
+    finally:
+        server.should_exit = True
+        thread.join(10)
+
+    logged = [r.getMessage() for r in caplog.records if r.name == "uvicorn.access"]
+    assert len(logged) == 2
+    assert f'"GET {path} HTTP/1.1"' in logged[0]
+    assert '"GET /api/v1/accounts/me HTTP/1.1" 401' in logged[1]
+    assert SEARCH_TEXT not in caplog.text

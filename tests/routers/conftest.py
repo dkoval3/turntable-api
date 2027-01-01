@@ -86,6 +86,7 @@ ENDPOINTS = [
     Endpoint("POST", "/parties/{party_id}/request", 200),
     Endpoint("POST", "/parties/{party_id}/join", 200, standing="invited"),
     Endpoint("POST", "/parties/{party_id}/leave", 200, standing="member"),
+    Endpoint("GET", "/parties/{party_id}/song-search?q=dreams", 200, standing="member"),
     Endpoint(
         "POST", "/parties", 201, admin_only=True, body={"name": "New"}, party_is_active=False
     ),

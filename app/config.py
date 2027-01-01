@@ -18,3 +18,8 @@ class Settings(BaseSettings):
     default_song_limit: int = Field(default=10, ge=0, le=100)
     default_time_window_minutes: int = Field(default=60, ge=1, le=1440)
     live_check_seconds: int = Field(default=15, ge=1, le=60)
+    spotify_client_id: str = ""
+    spotify_client_secret: str = Field(default="", repr=False)
+    spotify_country: str = ""
+    search_limit_per_minute: int = -1
+    search_reuse_minutes: int = -1
